@@ -10,32 +10,20 @@ swap_size_mb = 1024
   destination = "/data"
   initial_size = "20gb"
 
-[http_service]
-  internal_port = 3000
-  force_https = true
-  auto_stop_machines = "off"
-  auto_start_machines = true
-  min_machines_running = 1
-
-  [[http_service.checks]]
+# Zero public Fly ports: Grafana & Flower are reached via Cloudflare Tunnel + Access;
+# Loki (:3100) and Grafana (:3000) stay reachable internally over Fly 6PN (*.internal).
+[checks]
+  [checks.grafana]
+    type = "http"
+    port = 3000
     grace_period = "20s"
     interval = "30s"
     method = "GET"
     timeout = "5s"
     path = "/api/health"
-
-[[services]]
-  protocol = "tcp"
-  internal_port = 3100
-  auto_stop_machines = "off"
-  auto_start_machines = true
-  min_machines_running = 1
-
-  [[services.ports]]
+  [checks.loki]
+    type = "http"
     port = 3100
-    handlers = ["tls", "http"]
-
-  [[services.http_checks]]
     grace_period = "20s"
     interval = "30s"
     method = "GET"

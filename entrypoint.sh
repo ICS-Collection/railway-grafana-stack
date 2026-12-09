@@ -61,17 +61,26 @@ GOMEMLIMIT=500MiB GOGC=80 /usr/local/bin/prometheus \
     --storage.tsdb.retention.time=30d \
     --web.listen-address=127.0.0.1:9090 &
 
-# 3. Start Grafana (:3000)
+# 3. Start Grafana (:3000 on dual-stack :: so localhost cloudflared and Fly 6PN CoreAPI both connect)
 GOMEMLIMIT=300MiB \
 GF_PATHS_DATA=/data/grafana \
 GF_PATHS_LOGS=/data/grafana/logs \
 GF_PATHS_PLUGINS=/data/grafana/plugins \
 GF_PATHS_PROVISIONING=/etc/grafana/provisioning \
-GF_SERVER_HTTP_ADDR=0.0.0.0 \
+GF_SERVER_HTTP_ADDR=:: \
 GF_SERVER_HTTP_PORT=3000 \
+GF_SERVER_ROOT_URL="${GF_SERVER_ROOT_URL:-https://grafana.msbureau.com}" \
 LOKI_INTERNAL_URL=http://127.0.0.1:3100 \
 PROMETHEUS_INTERNAL_URL=http://127.0.0.1:9090 \
 /run.sh &
+
+# 4. Start Cloudflare Tunnel (outbound-only WireGuard/QUIC tunnel to Cloudflare Access edge)
+if [ -n "$CLOUDFLARE_TUNNEL_TOKEN" ]; then
+    /usr/local/bin/cloudflared tunnel --no-autoupdate run --token "$CLOUDFLARE_TUNNEL_TOKEN" &
+elif [ "${CLOUDFLARE_TUNNEL_REQUIRED:-true}" = "true" ]; then
+    echo "ERROR: CLOUDFLARE_TUNNEL_TOKEN is required" >&2
+    exit 1
+fi
 
 # Wait for any process to exit (pause exit only if /tmp/migrating lockfile is active during volume import)
 while true; do
